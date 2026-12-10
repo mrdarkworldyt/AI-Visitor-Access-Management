@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Front Desk – Visitor & Access Management</title>
+<meta name="claude:search" content="Visitor and access management demo. Register visitors with QR passes, run a simulated kiosk check-in with liveness and face matching, test door access by clearance zone, watchlist alerts, anomaly detection and an auto-written security summary. Looks like a calm front-desk ledger with indigo ink and vermilion alerts. Similar to a visitor management or physical security tool.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=DM+Serif+Display&display=swap">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<style>
+:root{--bg:#f4f2ec;--panel:#fffdf8;--ink:#1b2145;--mute:#626887;--line:#d9d5c8;--red:#d33b2c;--grn:#0f7b6c;--amb:#c98a00;--blu:#3c5bd6;--rail:#1b2145;--railink:#f4f2ec;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#12152b;--panel:#1a1e3a;--ink:#ecebf5;--mute:#9a9fc4;--line:#2d3358;--red:#ff7261;--grn:#3fc9b4;--amb:#f0b93a;--blu:#8fa3ff;--rail:#0b0d1d;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#12152b;--panel:#1a1e3a;--ink:#ecebf5;--mute:#9a9fc4;--line:#2d3358;--red:#ff7261;--grn:#3fc9b4;--amb:#f0b93a;--blu:#8fa3ff;--rail:#0b0d1d;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "DM Sans",system-ui,sans-serif;display:flex;min-height:100vh}
+h1,h2{font-family:"DM Serif Display",Georgia,serif;font-weight:400;margin:0}
+h1{font-size:34px}h2{font-size:21px;margin:8px 0 10px}
+nav{width:200px;background:var(--rail);color:var(--railink);padding:22px 0;flex:none;position:sticky;top:0;align-self:flex-start;height:100vh}
+nav b{display:block;padding:0 20px 20px;font:400 24px "DM Serif Display",Georgia,serif}
+nav a{display:block;padding:9px 20px;color:inherit;text-decoration:none;border-left:4px solid transparent}
+nav a.on{border-left-color:var(--red);background:rgba(255,255,255,.09);font-weight:500}
+a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--blu);outline-offset:2px}
+main{flex:1;min-width:0;padding:28px 32px 60px;max-width:1100px}
+.sub{color:var(--mute);margin:2px 0 22px}
+.kpis{display:flex;flex-wrap:wrap;border-top:3px solid var(--ink);border-bottom:1px solid var(--line);margin-bottom:24px}
+.kpi{flex:1 1 130px;padding:12px 14px 12px 0}
+.kpi .n{font:400 38px/1.1 "DM Serif Display",Georgia,serif}
+.kpi small,.why{color:var(--mute);font-size:13px}
+.panel{background:var(--panel);border:1px solid var(--line);padding:16px;margin-bottom:20px}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse}
+th{text-align:left;font-weight:500;color:var(--mute);border-bottom:2px solid var(--ink);padding:6px 8px;font-size:13px}
+td{padding:8px;border-bottom:1px solid var(--line);vertical-align:top}
+.tag{display:inline-block;padding:1px 8px;border-radius:3px;font-size:12px;font-weight:500;color:#fff}
+.ok,.Inside{background:var(--grn)}.bad,.Alert{background:var(--red)}.warn{background:var(--amb);color:#1b2145}.Expected{background:var(--blu)}.Left{background:var(--mute)}
+.bar{height:10px;background:var(--line)}.bar i{display:block;height:100%;background:var(--blu)}
+button,select,input{font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--ink);padding:6px 10px;border-radius:3px}
+button{cursor:pointer;background:var(--ink);color:var(--bg);font-weight:500}
+button.alt{background:transparent;color:var(--ink)}
+form,.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.step{display:flex;gap:10px;padding:6px 0;border-bottom:1px solid var(--line)}
+.two{display:grid;grid-template-columns:1.3fr 1fr;gap:22px}
+.res{padding:14px;border-left:6px solid;margin-top:12px;background:var(--bg)}
+.pass{display:flex;gap:14px;align-items:center;margin-top:12px}
+@media(max-width:800px){body{display:block}nav{width:auto;height:auto;position:static;padding:10px 0;overflow-x:auto;white-space:nowrap}nav b{display:none}nav a{display:inline-block;border-left:0;border-bottom:3px solid transparent;padding:6px 12px}nav a.on{border-bottom-color:var(--red)}main{padding:18px 14px 50px}.two{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<nav aria-label="Main"><b>Front Desk</b><a href="#dashboard">Dashboard</a><a href="#checkin">Check-in</a><a href="#access">Access control</a><a href="#watchlist">Watchlist</a><a href="#insights">Security insights</a><a href="#log">Activity log</a></nav>
+<main id="app"></main>
+<script>
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const tg=(t,c)=>'<span class="tag '+c+'">'+t+'</span>';
+// simulated face embeddings (16-number vectors) compared by cosine similarity
+let seed=11;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+const gauss=()=>Math.sqrt(-2*Math.log(rnd()||1e-9))*Math.cos(6.283*rnd());
+const emb=()=>Array.from({length:16},gauss),noisy=e=>e.map(v=>v+gauss()*.35);
+const cos=(a,b)=>{let d=0,x=0,y=0;a.forEach((v,i)=>{d+=v*b[i];x+=v*v;y+=b[i]*b[i]});return d/Math.sqrt(x*y)};
+const CLR={Guest:1,Vendor:2,Contractor:2,VIP:3},ZONES=[['Lobby',1],['Meeting rooms',1],['Open office',2],['Executive floor',3],['Server room',4]];
+let n=0;const code=()=>'VIS-'+(1000+(++n)*37);
+let V=[['Asha Menon','Brightline','R. Kumar','Guest','Left'],['Dev Patel','NetFix Ltd','S. Iyer','Contractor','Inside'],['Lena Fischer','Orbit Foods','M. Rao','VIP','Inside'],['Tom Becker','CoolAir','S. Iyer','Vendor','Inside'],['Priya Nair','Hiring','R. Kumar','Guest','Expected'],['Omar Khan','Delta Audit','M. Rao','Contractor','Expected']].map(a=>({name:a[0],co:a[1],host:a[2],type:a[3],st:a[4],code:code(),e:emb()}));
+let W=[{name:'J. Mercer',reason:'Previous theft incident',e:emb()},{name:'K. Voss',reason:'Trespass notice',e:emb()}];
+let L=[];const lg=(h,v,what,ok,why,sev)=>L.unshift({h,v,what,ok,why,sev:sev||0});
+[[9,1,'Lobby',1,'Allowed'],[10,1,'Open office',1,'Allowed'],[11,2,'Executive floor',1,'Allowed'],[11,3,'Lobby',1,'Allowed'],[13,1,'Server room',0,'Clearance 2 is below the zone level 4'],[13,1,'Server room',0,'Clearance 2 is below the zone level 4'],[14,1,'Server room',0,'Clearance 2 is below the zone level 4'],[21,3,'Open office',0,'Outside visiting hours (07:00–19:00)'],[22,3,'Server room',0,'Outside visiting hours (07:00–19:00)']].forEach(x=>lg(x[0],V[x[1]].name,x[2],!!x[3],x[4]));
+const clr=v=>CLR[v.type];
+function decide(v,z,h){const zl=ZONES.find(a=>a[0]==z)[1];
+ if(v.st!='Inside')return[0,'Not checked in'];
+ if(h<7||h>=19)return[0,'Outside visiting hours (07:00–19:00)'];
+ if(clr(v)<zl)return[0,'Clearance '+clr(v)+' is below the zone level '+zl];
+ return[1,'Allowed']}
+let last=null,lastReg=null;
+function reg(e){e.preventDefault();const f=e.target;const v={name:f.nm.value||'Guest visitor',co:f.co.value||'—',host:f.host.value||'Front desk',type:f.type.value,st:'Expected',code:code(),e:emb()};V.push(v);lastReg=v;go()}
+function scan(e){e.preventDefault();const f=e.target,v=V.find(x=>x.code==f.code.value.trim().toUpperCase()),h=+f.hour.value,sc=f.sc.value,S=[];
+ const add=(t,ok,d)=>{S.push([t,ok,d]);return ok};
+ const chal=['blink twice','turn your head left','smile'][Math.floor(rnd()*3)];
+ let res='ok',msg='Welcome in. Access granted.';
+ if(!v){add('Pass code',0,'No visitor has this code');res='bad';msg='Check-in refused.'}
+ else{const live=sc!='photo',em=noisy(sc=='watch'?W[0].e:sc=='stranger'?emb():v.e);
+  const go1=add('Pass code',v.st=='Expected','Pass for '+esc(v.name)+(v.st=='Expected'?'':' is already '+v.st.toLowerCase()))
+  &&add('Visiting hours',h>=7&&h<19,h>=7&&h<19?'Hour '+h+':00 is inside 07:00–19:00':'Hour '+h+':00 is outside 07:00–19:00');
+  let ok=go1;
+  if(ok){const ls=live?.8+rnd()*.2:.15+rnd()*.3;ok=add('Liveness ('+chal+')',ls>=.6,'Score '+ls.toFixed(2)+(ls>=.6?' (live person)':' (looks like a photo or screen)'));if(!ok){res='bad';msg='Possible spoof attempt. Security alerted.'}}
+  if(ok){const hit=W.map(w=>({w,s:cos(em,w.e)})).sort((a,b)=>b.s-a.s)[0];const clean=hit.s<.85;ok=add('Watchlist',clean,clean?'No match (best '+hit.s.toFixed(2)+')':'Match with '+esc(hit.w.name)+' ('+hit.s.toFixed(2)+'): '+esc(hit.w.reason));if(!ok){res='bad';msg='Watchlist match. Security alerted and entry blocked.'}}
+  if(ok){const s=cos(em,v.e);ok=add('Face match',s>=.85,'Similarity '+s.toFixed(2)+(s>=.85?' to the registered visitor':' (below 0.85, not the pass holder)'));if(!ok){res='bad';msg='Face does not match the pass holder.'}}
+  if(ok){v.st='Inside'}else if(res=='ok'){res='bad';msg='Check-in refused.'}
+  lg(h,v.name,'Check-in',ok,ok?'Allowed':S.filter(x=>!x[1]).map(x=>x[0]+': '+x[2].replace(/&[a-z]+;/g,'')).join('; '),ok?0:(/Watchlist|Liveness/.test(msg+S.map(x=>x[0]))&&!S.every(x=>x[1])&&S.some(x=>!x[1]&&/Watchlist|Liveness|Face/.test(x[0]))?3:1))}
+ last={S,res,msg};go()}
+function door(e){e.preventDefault();const f=e.target,v=V[+f.v.value],[ok,why]=decide(v,f.z.value,+f.hour.value);lg(+f.hour.value,v.name,f.z.value,ok,why);last={door:1,ok,why,v:v.name,z:f.z.value};go()}
+function leave(i){V[i].st='Left';lg(17,V[i].name,'Check-out',1,'Allowed');go()}
+function addW(e){e.preventDefault();W.push({name:e.target.nm.value||'Unnamed',reason:e.target.rs.value||'No reason given',e:emb()});go()}
+// anomaly detection: z-score of attempts per visitor + rule checks
+function anomalies(){const A=[],c={};L.forEach(l=>c[l.v]=(c[l.v]||0)+1);const xs=Object.values(c),m=xs.reduce((a,b)=>a+b,0)/xs.length,sd=Math.sqrt(xs.reduce((a,b)=>a+(b-m)**2,0)/xs.length)||1;
+ Object.entries(c).forEach(([k,x])=>{const z=(x-m)/sd;if(z>1.2)A.push({sev:2,t:k+' has '+x+' events (z-score '+z.toFixed(1)+', average '+m.toFixed(1)+')'})});
+ const dn={};L.filter(l=>!l.ok&&l.what!='Check-in').forEach(l=>{const k=l.v+'|'+l.what;dn[k]=(dn[k]||0)+1});
+ Object.entries(dn).forEach(([k,x])=>{if(x>=2)A.push({sev:2,t:k.split('|')[0]+' was refused at '+k.split('|')[1]+' '+x+' times'})});
+ L.filter(l=>l.h<7||l.h>=19).forEach(l=>A.push({sev:2,t:l.v+' tried '+l.what+' at '+l.h+':00, outside visiting hours'}));
+ L.filter(l=>l.sev==3).forEach(l=>A.push({sev:3,t:l.v+' failed security checks at check-in: '+l.why}));
+ return A.sort((a,b)=>b.sev-a.sev)}
+const opts=(a,f)=>a.map((x,i)=>'<option value="'+i+'">'+esc(f(x))+'</option>').join('');
+const hourSel='<select name="hour" aria-label="Time of day">'+Array.from({length:24},(_,i)=>'<option value="'+i+'"'+(i==10?' selected':'')+'>'+String(i).padStart(2,'0')+':00</option>').join('')+'</select>';
+const views={
+dashboard(){const A=anomalies(),inn=V.filter(v=>v.st=='Inside').length,dn=L.filter(l=>!l.ok).length,mx=Math.max(1,...Array.from({length:15},(_,i)=>L.filter(l=>l.h==i+7).length));
+ const zc=ZONES.map(z=>[z[0],L.filter(l=>l.what==z[0]).length]);
+ return `<h1>Dashboard</h1><p class="sub">Who is on site, what was refused, and what looks unusual.</p>
+ <div class="kpis"><div class="kpi"><div class="n">${inn}</div><small>Visitors inside</small></div><div class="kpi"><div class="n">${V.filter(v=>v.st=='Expected').length}</div><small>Expected</small></div><div class="kpi"><div class="n">${L.length}</div><small>Events logged</small></div><div class="kpi"><div class="n" style="color:var(--red)">${dn}</div><small>Refused</small></div><div class="kpi"><div class="n" style="color:var(--red)">${A.length}</div><small>Anomalies flagged</small></div></div>
+ <div class="two"><div><h2>Events by hour</h2><div class="panel"><svg viewBox="0 0 300 110" width="100%" role="img" aria-label="Events by hour from 07:00 to 21:00">${Array.from({length:15},(_,i)=>{const c=L.filter(l=>l.h==i+7).length,h=c/mx*80,out=(i+7)>=19;return `<rect x="${i*20+2}" y="${90-h}" width="16" height="${h}" fill="${out?'var(--red)':'var(--blu)'}"/><text x="${i*20+10}" y="104" font-size="8" text-anchor="middle" fill="var(--mute)">${i+7}</text>`}).join('')}</svg><span class="why">Red bars fall outside visiting hours.</span></div>
+ <h2>Traffic by zone</h2><div class="panel">${zc.map(z=>`<div style="margin-bottom:8px">${z[0]}: <b>${z[1]}</b><div class="bar"><i style="width:${z[1]/Math.max(1,...zc.map(q=>q[1]))*100}%"></i></div></div>`).join('')}</div></div>
+ <div><h2>Needs attention</h2><div class="panel">${A.length?A.slice(0,5).map(a=>`<div class="step">${tg(a.sev==3?'Alert':'Review',a.sev==3?'bad':'warn')}<span>${esc(a.t)}</span></div>`).join(''):'Nothing unusual right now.'}</div>
+ <h2>On site now</h2><div class="panel">${V.filter(v=>v.st=='Inside').map(v=>`<div class="step"><span style="flex:1">${esc(v.name)}<br><span class="why">${esc(v.co)}, host ${esc(v.host)}</span></span>${tg(v.type,'Expected')}</div>`).join('')||'Nobody is inside.'}</div></div></div>`},
+checkin(){const sc=last&&!last.door?last:null;
+ return `<h1>Check-in</h1><p class="sub">Register a visitor to issue a QR pass, then try the kiosk. The camera, liveness and face checks are simulated.</p>
+ <div class="two"><div><h2>1. Register a visitor</h2><div class="panel"><form onsubmit="reg(event)"><input name="nm" placeholder="Visitor name" aria-label="Visitor name"><input name="co" placeholder="Company" aria-label="Company"><input name="host" placeholder="Host" aria-label="Host"><select name="type" aria-label="Visitor type">${Object.keys(CLR).map(t=>`<option>${t}</option>`).join('')}</select><button>Issue pass</button></form>
+ ${lastReg?`<div class="pass"><div id="qr" aria-label="QR pass"></div><div><b>${esc(lastReg.name)}</b><br>Pass code <b>${lastReg.code}</b><br><span class="why">${lastReg.type}, clearance ${clr(lastReg)}</span></div></div>`:''}</div>
+ <h2>Visitors</h2><div class="panel scroll"><table><tr><th>Name</th><th>Pass</th><th>Type</th><th>Status</th><th></th></tr>${V.map((v,i)=>`<tr><td>${esc(v.name)}<br><span class="why">${esc(v.co)}</span></td><td>${v.code}</td><td>${v.type}</td><td>${tg(v.st,v.st)}</td><td>${v.st=='Inside'?`<button class="alt" onclick="leave(${i})">Check out</button>`:''}</td></tr>`).join('')}</table></div></div>
+ <div><h2>2. Kiosk scan</h2><div class="panel"><form onsubmit="scan(event)"><input name="code" placeholder="Pass code, e.g. ${V[4].code}" aria-label="Pass code" style="width:100%" value="${lastReg?lastReg.code:V[4].code}">${hourSel}<select name="sc" aria-label="Camera scenario"><option value="live">Real visitor in front of camera</option><option value="photo">Printed photo held up</option><option value="stranger">Different person with this pass</option><option value="watch">Person on the watchlist</option></select><button>Scan</button></form>
+ ${sc?`<div style="margin-top:10px">${sc.S.map(s=>`<div class="step">${tg(s[1]?'Pass':'Fail',s[1]?'ok':'bad')}<span><b>${s[0]}</b><br><span class="why">${s[2]}</span></span></div>`).join('')}<div class="res" style="border-color:var(--${sc.res=='ok'?'grn':'red'})"><b>${sc.msg}</b></div></div>`:''}</div></div></div>`},
+access(){const d=last&&last.door?last:null;
+ return `<h1>Access control</h1><p class="sub">Try a door. Entry depends on check-in status, visiting hours and the visitor’s clearance against the zone level.</p>
+ <div class="panel"><form onsubmit="door(event)"><select name="v" aria-label="Visitor">${opts(V,v=>v.name+' ('+v.type+', clearance '+CLR[v.type]+', '+v.st+')')}</select><select name="z" aria-label="Zone">${ZONES.map(z=>`<option>${z[0]}</option>`).join('')}</select>${hourSel}<button>Try door</button></form>
+ ${d?`<div class="res" style="border-color:var(--${d.ok?'grn':'red'})"><b>${d.ok?'Door opens':'Door stays locked'}</b><br>${esc(d.v)} at ${esc(d.z)}: ${esc(d.why)}</div>`:''}</div>
+ <h2>Zone levels</h2><div class="panel scroll"><table><tr><th>Zone</th><th>Level needed</th><th>Who can enter</th></tr>${ZONES.map(z=>`<tr><td>${z[0]}</td><td>${z[1]}</td><td>${Object.keys(CLR).filter(t=>CLR[t]>=z[1]).join(', ')||'Employees only'}</td></tr>`).join('')}</table></div>`},
+watchlist(){return `<h1>Watchlist</h1><p class="sub">People who must not be admitted. Every check-in is compared against these face records.</p>
+ <div class="panel"><form onsubmit="addW(event)"><input name="nm" placeholder="Name" aria-label="Name"><input name="rs" placeholder="Reason" style="flex:1;min-width:180px" aria-label="Reason"><button>Add to watchlist</button></form></div>
+ <div class="panel scroll"><table><tr><th>Name</th><th>Reason</th></tr>${W.map(w=>`<tr><td><b>${esc(w.name)}</b></td><td>${esc(w.reason)}</td></tr>`).join('')}</table></div>`},
+insights(){const A=anomalies(),dn=L.filter(l=>!l.ok),zc={};dn.forEach(l=>zc[l.what]=(zc[l.what]||0)+1);const top=Object.entries(zc).sort((a,b)=>b[1]-a[1])[0],ah=L.filter(l=>l.h<7||l.h>=19).length,sp=L.filter(l=>l.sev==3).length;
+ return `<h1>Security insights</h1><p class="sub">Anomalies from the activity log, with a plain-language summary.</p>
+ <h2>Summary</h2><div class="panel"><p style="margin-top:0">There have been <b>${L.length}</b> access events and <b>${dn.length}</b> were refused (${Math.round(100*dn.length/L.length)}%). ${top?'Most refusals happened at <b>'+esc(top[0])+'</b> ('+top[1]+').':''} ${ah?ah+' attempts were made outside visiting hours.':'No after-hours attempts were seen.'} ${sp?'<b>'+sp+'</b> check-in'+(sp>1?'s':'')+' failed liveness or watchlist checks.':'No spoof or watchlist hits at check-in.'}</p><p><b>Suggested actions:</b> ${A.length?'review the flagged visitors below with their hosts':'no action needed'}${ah?'; confirm whether after-hours visits were authorised':''}${top&&top[0]=='Server room'?'; remind hosts that the server room needs clearance 4':''}.</p><span class="why">Written by rules from your log. It is not a language model. Real GenAI summaries need a back end.</span></div>
+ <h2>Anomalies (${A.length})</h2><div class="panel">${A.map(a=>`<div class="step">${tg(a.sev==3?'Alert':'Review',a.sev==3?'bad':'warn')}<span>${esc(a.t)}</span></div>`).join('')||'None found.'}</div>`},
+log(){return `<h1>Activity log</h1><p class="sub">Newest first.</p><div class="panel scroll"><table><tr><th>Time</th><th>Visitor</th><th>Where</th><th>Result</th><th>Reason</th></tr>${L.map(l=>`<tr><td>${String(l.h).padStart(2,'0')}:00</td><td>${esc(l.v)}</td><td>${esc(l.what)}</td><td>${tg(l.ok?'Allowed':'Refused',l.ok?'ok':'bad')}</td><td class="why">${esc(l.why)}</td></tr>`).join('')}</table></div>`}};
+function go(){const v=(location.hash||'#dashboard').slice(1),k=views[v]?v:'dashboard';
+ document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('on',a.getAttribute('href')=='#'+k));
+ $('#app').innerHTML=views[k]();
+ if(k=='checkin'&&lastReg){const q=$('#qr');try{new QRCode(q,{text:lastReg.code,width:96,height:96})}catch(e){q.textContent='[QR]'}}}
+addEventListener('hashchange',()=>{last=null;go()});go();
+</script>
+</body>
+</html>
